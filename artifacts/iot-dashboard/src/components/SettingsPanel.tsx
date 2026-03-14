@@ -1,0 +1,175 @@
+import { useState, useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { X, Wifi, WifiOff, Loader2 } from "lucide-react";
+import { type MqttSettings, type MqttConnectionStatus } from "@/hooks/use-mqtt";
+import { cn } from "@/lib/utils";
+
+interface SettingsPanelProps {
+  isOpen: boolean;
+  onClose: () => void;
+  settings: MqttSettings;
+  status: MqttConnectionStatus;
+  onConnect: (settings: MqttSettings) => void;
+  onDisconnect: () => void;
+}
+
+const statusConfig: Record<MqttConnectionStatus, { label: string; color: string }> = {
+  disconnected: { label: "Disconnected", color: "text-muted-foreground" },
+  connecting: { label: "Connecting…", color: "text-amber-500" },
+  connected: { label: "Connected", color: "text-green-500" },
+  error: { label: "Error", color: "text-red-500" },
+};
+
+export function SettingsPanel({
+  isOpen,
+  onClose,
+  settings,
+  status,
+  onConnect,
+  onDisconnect,
+}: SettingsPanelProps) {
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<MqttSettings>({
+    defaultValues: settings,
+  });
+
+  // Sync form when settings change (e.g. from localStorage)
+  useEffect(() => {
+    reset(settings);
+  }, [settings, reset]);
+
+  const onSubmit = (data: MqttSettings) => {
+    onConnect(data);
+  };
+
+  if (!isOpen) return null;
+
+  const { label: statusLabel, color: statusColor } = statusConfig[status];
+
+  return (
+    <>
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm"
+        onClick={onClose}
+      />
+
+      {/* Panel */}
+      <div
+        className={cn(
+          "fixed top-0 right-0 z-50 h-full w-full max-w-sm",
+          "bg-white shadow-2xl shadow-black/10",
+          "flex flex-col"
+        )}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-5 border-b border-border/50">
+          <div>
+            <h2 className="text-lg font-bold text-foreground">MQTT Settings</h2>
+            <div className={cn("flex items-center gap-1.5 mt-0.5", statusColor)}>
+              {status === "connecting" ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : status === "connected" ? (
+                <Wifi size={13} />
+              ) : (
+                <WifiOff size={13} />
+              )}
+              <span className="text-xs font-semibold">{statusLabel}</span>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col flex-1 overflow-y-auto">
+          <div className="flex-1 px-6 py-6 space-y-5">
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-foreground/80">
+                MQTT Broker Address
+              </label>
+              <input
+                {...register("brokerUrl", { required: "Broker address is required" })}
+                placeholder="ws://broker.example.com:8083/mqtt"
+                className={cn(
+                  "w-full px-4 py-3 rounded-xl bg-muted/40 border border-border",
+                  "text-foreground placeholder:text-muted-foreground text-sm",
+                  "focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary",
+                  "transition-all duration-200",
+                  errors.brokerUrl && "border-red-400 focus:ring-red-400/15"
+                )}
+              />
+              {errors.brokerUrl && (
+                <p className="text-red-500 text-xs pl-1">{errors.brokerUrl.message}</p>
+              )}
+              <p className="text-xs text-muted-foreground/70 pl-1">
+                Use <code className="font-mono bg-muted px-1 rounded">ws://</code> or <code className="font-mono bg-muted px-1 rounded">wss://</code> for browser WebSocket connections
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-foreground/80">
+                MQTT Topic
+              </label>
+              <input
+                {...register("topic", { required: "Topic is required" })}
+                placeholder="home/sensors"
+                className={cn(
+                  "w-full px-4 py-3 rounded-xl bg-muted/40 border border-border",
+                  "text-foreground placeholder:text-muted-foreground text-sm",
+                  "focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary",
+                  "transition-all duration-200",
+                  errors.topic && "border-red-400 focus:ring-red-400/15"
+                )}
+              />
+              {errors.topic && (
+                <p className="text-red-500 text-xs pl-1">{errors.topic.message}</p>
+              )}
+              <p className="text-xs text-muted-foreground/70 pl-1">
+                Sensor values are read from <code className="font-mono bg-muted px-1 rounded">&lt;topic&gt;/&lt;sensor_name&gt;/value</code>
+              </p>
+            </div>
+
+            {/* Topic structure explainer */}
+            <div className="bg-muted/50 rounded-2xl p-4 border border-border/40">
+              <p className="text-xs font-semibold text-foreground/60 uppercase tracking-wider mb-2">Expected Topic Structure</p>
+              <pre className="text-xs text-muted-foreground font-mono leading-relaxed">{`topic/
+  sensor_name/
+    value     ← updates tile
+    channel   ← optional`}</pre>
+            </div>
+          </div>
+
+          {/* Footer buttons */}
+          <div className="px-6 py-5 border-t border-border/50 flex gap-3">
+            {status === "connected" && (
+              <button
+                type="button"
+                onClick={onDisconnect}
+                className="flex-1 px-4 py-3 rounded-xl font-semibold text-sm text-muted-foreground bg-muted hover:bg-muted/80 transition-colors"
+              >
+                Disconnect
+              </button>
+            )}
+            <button
+              type="submit"
+              className={cn(
+                "flex-[2] px-4 py-3 rounded-xl font-semibold text-sm text-white",
+                "bg-primary hover:bg-primary/90 shadow-md shadow-primary/20",
+                "hover:-translate-y-0.5 hover:shadow-lg",
+                "active:translate-y-0 active:shadow-sm",
+                "transition-all duration-200 flex items-center justify-center gap-2"
+              )}
+            >
+              {status === "connecting" && <Loader2 size={16} className="animate-spin" />}
+              {status === "connecting" ? "Connecting…" : "Connect"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </>
+  );
+}

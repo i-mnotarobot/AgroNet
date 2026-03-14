@@ -1,14 +1,44 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSensors } from "@/hooks/use-sensor-queries";
+import { useMqtt } from "@/hooks/use-mqtt";
 import { SensorTile } from "@/components/SensorTile";
 import { AddSensorTile } from "@/components/AddSensorTile";
 import { AddSensorModal } from "@/components/AddSensorModal";
-import { Activity, RefreshCcw } from "lucide-react";
+import { SettingsPanel } from "@/components/SettingsPanel";
+import { Activity, RefreshCcw, Settings2, Wifi, WifiOff, Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+function ConnectionBadge({ status }: { status: string }) {
+  if (status === "disconnected") return null;
+
+  return (
+    <div
+      className={cn(
+        "hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border",
+        status === "connected" && "bg-green-50 text-green-600 border-green-200",
+        status === "connecting" && "bg-amber-50 text-amber-500 border-amber-200",
+        status === "error" && "bg-red-50 text-red-500 border-red-200"
+      )}
+    >
+      {status === "connecting" ? (
+        <Loader2 size={12} className="animate-spin" />
+      ) : status === "connected" ? (
+        <Wifi size={12} />
+      ) : (
+        <WifiOff size={12} />
+      )}
+      {status === "connected" ? "MQTT Live" : status === "connecting" ? "Connecting…" : "MQTT Error"}
+    </div>
+  );
+}
 
 export function Dashboard() {
   const { data: sensors, isLoading, isError, refetch } = useSensors();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  const { settings, status, sensorValues, connect, disconnect } = useMqtt();
 
   return (
     <div className="min-h-screen pb-20">
@@ -24,14 +54,31 @@ export function Dashboard() {
               <p className="text-xs font-medium text-muted-foreground">Real-time IoT Dashboard</p>
             </div>
           </div>
-          
-          <button 
-            onClick={() => refetch()}
-            className="p-2.5 rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-all active:scale-95"
-            title="Refresh data"
-          >
-            <RefreshCcw size={20} className={isLoading ? "animate-spin" : ""} />
-          </button>
+
+          <div className="flex items-center gap-2">
+            <ConnectionBadge status={status} />
+
+            <button
+              onClick={() => refetch()}
+              className="p-2.5 rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-all active:scale-95"
+              title="Refresh data"
+            >
+              <RefreshCcw size={20} className={isLoading ? "animate-spin" : ""} />
+            </button>
+
+            <button
+              onClick={() => setIsSettingsOpen(true)}
+              className={cn(
+                "p-2.5 rounded-xl transition-all active:scale-95",
+                isSettingsOpen
+                  ? "bg-primary text-white shadow-md shadow-primary/20"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              )}
+              title="MQTT Settings"
+            >
+              <Settings2 size={20} />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -52,7 +99,7 @@ export function Dashboard() {
             <p className="text-muted-foreground mb-6 max-w-md">
               We couldn't connect to the sensor API. Please check your connection and try again.
             </p>
-            <button 
+            <button
               onClick={() => refetch()}
               className="px-6 py-3 bg-primary text-white rounded-xl font-semibold shadow-lg shadow-primary/20 hover:shadow-xl hover:-translate-y-0.5 transition-all"
             >
@@ -60,15 +107,20 @@ export function Dashboard() {
             </button>
           </div>
         ) : (
-          <motion.div 
-            layout 
+          <motion.div
+            layout
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
           >
             <AnimatePresence mode="popLayout">
               {sensors?.map((sensor) => (
-                <SensorTile key={sensor.id} sensor={sensor} />
+                <SensorTile
+                  key={sensor.id}
+                  sensor={sensor}
+                  liveValue={sensorValues[sensor.name]}
+                  mqttConnected={status === "connected"}
+                />
               ))}
-              
+
               <motion.div
                 layout
                 initial={{ opacity: 0, scale: 0.9 }}
@@ -82,9 +134,18 @@ export function Dashboard() {
         )}
       </main>
 
-      <AddSensorModal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
+      <AddSensorModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+      />
+
+      <SettingsPanel
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        settings={settings}
+        status={status}
+        onConnect={connect}
+        onDisconnect={disconnect}
       />
     </div>
   );
