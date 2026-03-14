@@ -184,6 +184,12 @@ importers:
       express:
         specifier: ^5
         version: 5.2.1
+      mqtt:
+        specifier: ^5.15.0
+        version: 5.15.0
+      ws:
+        specifier: ^8.19.0
+        version: 8.19.0
     devDependencies:
       '@types/cookie-parser':
         specifier: ^1.4.10
@@ -197,6 +203,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 25.3.5
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.1
       esbuild:
         specifier: 0.27.3
         version: 0.27.3

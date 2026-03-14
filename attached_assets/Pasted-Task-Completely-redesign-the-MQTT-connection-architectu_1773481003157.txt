@@ -1,0 +1,91 @@
+Task:
+Completely redesign the MQTT connection architecture.
+
+Current Problem:
+The dashboard currently connects to MQTT using WebSockets (ws://).  
+This approach causes compatibility issues with some MQTT brokers.
+
+New Requirement:
+The application must connect using the native MQTT protocol (mqtt://) instead of WebSockets.
+
+Architecture Change:
+Because browsers cannot directly connect using mqtt://, implement a small backend MQTT service that handles the broker connection.
+
+System Architecture:
+
+Frontend:
+- Displays the sensor dashboard UI
+- Shows sensor tiles and values
+- Communicates with the backend using HTTP or WebSocket
+- Does NOT connect directly to MQTT
+
+Backend:
+- Handles the MQTT connection
+- Connects to the broker using mqtt://
+- Subscribes to the configured topic
+- Receives sensor data
+- Sends updates to the frontend
+
+MQTT Settings Panel:
+
+The settings popup must contain the following fields:
+
+- Host
+- Port
+- Topic
+- Username
+- Password
+
+Connection Behavior:
+
+When the user clicks "Connect":
+
+1. The frontend sends the MQTT configuration to the backend.
+2. The backend connects to the broker using:
+
+mqtt://HOST:PORT
+
+3. Authentication must use the provided username and password.
+4. The backend subscribes to the specified topic.
+
+Sensor Data Structure:
+
+Inside the topic each sensor has a branch:
+
+topic/
+   sensor_1/
+       channel
+       value
+   sensor_2/
+       channel
+       value
+
+Data Flow:
+
+1. MQTT messages arrive at the backend.
+2. The backend parses the sensor name and value.
+3. The backend sends updates to the frontend.
+4. The corresponding sensor tile updates in real time.
+
+UI Requirements:
+
+- Keep the existing light pastel dashboard design.
+- Sensor tiles must update live when new MQTT messages arrive.
+- Show MQTT connection status:
+  - Connected
+  - Disconnected
+  - Error
+
+Technical Suggestions:
+
+Backend:
+- Node.js
+- mqtt library for MQTT connection
+
+Frontend:
+- React dashboard UI
+- Receive updates from backend via WebSocket or API
+
+Important:
+The frontend must never connect directly to mqtt://.
+Only the backend handles the MQTT connection.

@@ -124,7 +124,7 @@ export function SettingsPanel({
                     required: "Required",
                     validate: (v) => /^\d+$/.test(v) || "Numbers only",
                   })}
-                  placeholder="8083"
+                  placeholder="1883"
                   autoComplete="off"
                   className={cn(inputClass, errors.port && inputErrorClass)}
                 />
@@ -139,8 +139,7 @@ export function SettingsPanel({
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-primary/5 border border-primary/10">
                 <Wifi size={13} className="text-primary shrink-0" />
                 <p className="text-xs text-primary/70 font-mono truncate">
-                  {parseInt(port, 10) === 443 || parseInt(port, 10) === 8883 || parseInt(port, 10) === 8884 ? "wss" : "ws"}
-                  ://{host.trim()}:{port.trim()}
+                  mqtt://{host.trim()}:{port.trim()}
                 </p>
               </div>
             )}

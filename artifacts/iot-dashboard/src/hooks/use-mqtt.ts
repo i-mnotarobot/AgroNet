@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import mqtt, { type MqttClient } from "mqtt";
 
 export type MqttConnectionStatus = "disconnected" | "connecting" | "connected" | "error";
 
@@ -18,27 +17,23 @@ function loadSettings(): MqttSettings {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      // Migrate old format that stored brokerUrl
+      // Migrate old brokerUrl format
       if (parsed.brokerUrl && !parsed.host) {
-        return { host: "", port: "8083", topic: parsed.topic ?? "", username: parsed.username, password: parsed.password };
+        return { host: "", port: "1883", topic: parsed.topic ?? "", username: parsed.username, password: parsed.password };
       }
       return parsed;
     }
   } catch {}
-  return { host: "", port: "8083", topic: "" };
+  return { host: "", port: "1883", topic: "" };
 }
 
-function saveSettings(settings: MqttSettings) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+function saveSettings(s: MqttSettings) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
 }
 
-/** Build a ws:// or wss:// URL from host + port */
-function buildBrokerUrl(host: string, port: string): string {
-  const portNum = parseInt(port, 10);
-  // Use secure WebSockets for standard TLS ports
-  const useSecure = portNum === 443 || portNum === 8883 || portNum === 8884;
-  const scheme = useSecure ? "wss" : "ws";
-  return `${scheme}://${host.trim()}:${port.trim()}`;
+function buildWsUrl(): string {
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${window.location.host}/api/ws`;
 }
 
 export function useMqtt() {
@@ -46,108 +41,84 @@ export function useMqtt() {
   const [status, setStatus] = useState<MqttConnectionStatus>("disconnected");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [sensorValues, setSensorValues] = useState<Record<string, number>>({});
-  const clientRef = useRef<MqttClient | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const disconnect = useCallback(() => {
-    if (clientRef.current) {
-      clientRef.current.end(true);
-      clientRef.current = null;
+  const clearReconnect = () => {
+    if (reconnectTimerRef.current) {
+      clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
     }
-    setStatus("disconnected");
-    setErrorMessage(null);
-  }, []);
+  };
 
-  const connect = useCallback((newSettings: MqttSettings) => {
-    saveSettings(newSettings);
-    setSettings(newSettings);
+  // Open WebSocket to backend and listen for status + sensor_value events
+  const openWs = useCallback(() => {
+    if (wsRef.current?.readyState === WebSocket.OPEN || wsRef.current?.readyState === WebSocket.CONNECTING) return;
 
-    // Disconnect any existing client
-    if (clientRef.current) {
-      clientRef.current.end(true);
-      clientRef.current = null;
-    }
+    const ws = new WebSocket(buildWsUrl());
 
-    if (!newSettings.host.trim() || !newSettings.port.trim()) return;
-
-    setStatus("connecting");
-    setErrorMessage(null);
-
-    const brokerUrl = buildBrokerUrl(newSettings.host, newSettings.port);
-
-    try {
-      const client = mqtt.connect(brokerUrl, {
-        reconnectPeriod: 0, // Disable auto-reconnect so errors surface immediately
-        connectTimeout: 10000,
-        keepalive: 60,
-        ...(newSettings.username ? { username: newSettings.username } : {}),
-        ...(newSettings.password ? { password: newSettings.password } : {}),
-      });
-
-      client.on("connect", () => {
-        setStatus("connected");
-        setErrorMessage(null);
-        // Re-enable reconnect after initial success
-        client.options.reconnectPeriod = 5000;
-        const baseTopic = newSettings.topic.replace(/\/+$/, "");
-        client.subscribe(`${baseTopic}/#`, (err) => {
-          if (err) console.error("MQTT subscribe error:", err);
-        });
-      });
-
-      client.on("error", (err) => {
-        console.error("MQTT error:", err);
-        setStatus("error");
-        const msg = (err as Error).message || String(err);
-        if (
-          msg.toLowerCase().includes("not authorized") ||
-          msg.toLowerCase().includes("bad user") ||
-          msg.includes("Connection refused: Not authorized")
-        ) {
-          setErrorMessage("Authentication failed. Check your username and password.");
-        } else if (msg.toLowerCase().includes("econnrefused") || msg.toLowerCase().includes("failed to connect")) {
-          setErrorMessage(`Could not reach broker at ${newSettings.host}:${newSettings.port}. Check the host and port.`);
-        } else {
-          setErrorMessage(`Connection error: ${msg}`);
+    ws.onmessage = (evt) => {
+      try {
+        const msg = JSON.parse(evt.data as string) as { type: string; payload: Record<string, unknown> };
+        if (msg.type === "status") {
+          setStatus(msg.payload.status as MqttConnectionStatus);
+          setErrorMessage((msg.payload.errorMessage as string | null) ?? null);
+        } else if (msg.type === "sensor_value") {
+          const { name, value } = msg.payload as { name: string; value: number };
+          setSensorValues((prev) => ({ ...prev, [name]: value }));
         }
-        client.end(true);
-        clientRef.current = null;
-      });
-
-      client.on("offline", () => {
-        if (status !== "error") setStatus("disconnected");
-      });
-
-      client.on("reconnect", () => {
-        setStatus("connecting");
-      });
-
-      client.on("message", (topic, payload) => {
-        const baseTopic = newSettings.topic.replace(/\/+$/, "");
-        const relative = topic.slice(baseTopic.length).replace(/^\//, "");
-        const parts = relative.split("/");
-        if (parts.length === 2 && parts[1] === "value") {
-          const sensorName = parts[0];
-          const numVal = parseFloat(payload.toString());
-          if (!isNaN(numVal)) {
-            setSensorValues((prev) => ({ ...prev, [sensorName]: numVal }));
-          }
-        }
-      });
-
-      clientRef.current = client;
-    } catch (err) {
-      console.error("MQTT connect error:", err);
-      setStatus("error");
-      setErrorMessage(`Failed to initiate connection: ${(err as Error).message ?? err}`);
-    }
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (clientRef.current) {
-        clientRef.current.end(true);
+      } catch (e) {
+        console.warn("WS parse error", e);
       }
     };
+
+    ws.onclose = () => {
+      wsRef.current = null;
+      // Auto-reconnect WebSocket every 3 seconds
+      reconnectTimerRef.current = setTimeout(openWs, 3000);
+    };
+
+    ws.onerror = () => {
+      ws.close();
+    };
+
+    wsRef.current = ws;
+  }, []);
+
+  // Start WS connection on mount, clean up on unmount
+  useEffect(() => {
+    openWs();
+    return () => {
+      clearReconnect();
+      wsRef.current?.close();
+    };
+  }, [openWs]);
+
+  const connect = useCallback(async (newSettings: MqttSettings) => {
+    saveSettings(newSettings);
+    setSettings(newSettings);
+    setErrorMessage(null);
+
+    try {
+      const res = await fetch("/api/mqtt/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newSettings),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({})) as { error?: string };
+        setErrorMessage(body.error ?? "Failed to send connect request.");
+      }
+    } catch (err) {
+      setErrorMessage(`Network error: ${(err as Error).message}`);
+    }
+  }, []);
+
+  const disconnect = useCallback(async () => {
+    try {
+      await fetch("/api/mqtt/disconnect", { method: "POST" });
+    } catch {}
+    setErrorMessage(null);
   }, []);
 
   return {
