@@ -1,0 +1,13 @@
+packages:
+  "framer-motion": "For smooth tile entry animations and modal transitions"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility to merge tailwind classes without style conflicts"
+  "react-hook-form": "For robust form state management in the add sensor modal"
+  "@hookform/resolvers": "For integrating Zod validation with react-hook-form"
+
+images: []
+
+notes:
+  - Using generated React Query hooks from @workspace/api-client-react
+  - No authentication required for this dashboard
+  - Custom UI components built to match the soft pastel minimal aesthetic

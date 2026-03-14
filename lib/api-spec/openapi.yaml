@@ -1,15 +1,16 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: IoT Sensor Dashboard API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: sensors
+    description: Sensor operations
 paths:
   /healthz:
     get:
@@ -24,6 +25,75 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /sensors:
+    get:
+      operationId: listSensors
+      tags: [sensors]
+      summary: List all sensors
+      responses:
+        "200":
+          description: List of sensors
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Sensor"
+    post:
+      operationId: createSensor
+      tags: [sensors]
+      summary: Add a new sensor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSensorRequest"
+      responses:
+        "201":
+          description: Sensor created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sensor"
+  /sensors/{id}:
+    patch:
+      operationId: updateSensor
+      tags: [sensors]
+      summary: Update sensor name
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSensorRequest"
+      responses:
+        "200":
+          description: Sensor updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sensor"
+    delete:
+      operationId: deleteSensor
+      tags: [sensors]
+      summary: Delete a sensor
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
 components:
   schemas:
     HealthStatus:
@@ -33,4 +103,41 @@ components:
           type: string
       required:
         - status
-
+    Sensor:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        channel:
+          type: string
+        value:
+          type: number
+          nullable: true
+        unit:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - channel
+        - createdAt
+    CreateSensorRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        channel:
+          type: string
+      required:
+        - name
+        - channel
+    UpdateSensorRequest:
+      type: object
+      properties:
+        name:
+          type: string
