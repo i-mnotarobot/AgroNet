@@ -9,6 +9,7 @@ interface SettingsPanelProps {
   onClose: () => void;
   settings: MqttSettings;
   status: MqttConnectionStatus;
+  errorMessage: string | null;
   onConnect: (settings: MqttSettings) => void;
   onDisconnect: () => void;
 }
@@ -25,6 +26,7 @@ export function SettingsPanel({
   onClose,
   settings,
   status,
+  errorMessage,
   onConnect,
   onDisconnect,
 }: SettingsPanelProps) {
@@ -141,6 +143,56 @@ export function SettingsPanel({
     value     ← updates tile
     channel   ← optional`}</pre>
             </div>
+
+            {/* Divider */}
+            <div className="flex items-center gap-3">
+              <div className="flex-1 h-px bg-border/50" />
+              <span className="text-xs font-semibold text-muted-foreground/60 uppercase tracking-wider">Authentication</span>
+              <div className="flex-1 h-px bg-border/50" />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-foreground/80">
+                Username <span className="text-muted-foreground font-normal text-xs">(optional)</span>
+              </label>
+              <input
+                {...register("username")}
+                placeholder="mqtt_user"
+                autoComplete="username"
+                className={cn(
+                  "w-full px-4 py-3 rounded-xl bg-muted/40 border border-border",
+                  "text-foreground placeholder:text-muted-foreground text-sm",
+                  "focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary",
+                  "transition-all duration-200"
+                )}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-foreground/80">
+                Password <span className="text-muted-foreground font-normal text-xs">(optional)</span>
+              </label>
+              <input
+                {...register("password")}
+                type="password"
+                placeholder="••••••••"
+                autoComplete="current-password"
+                className={cn(
+                  "w-full px-4 py-3 rounded-xl bg-muted/40 border border-border",
+                  "text-foreground placeholder:text-muted-foreground text-sm",
+                  "focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary",
+                  "transition-all duration-200"
+                )}
+              />
+            </div>
+
+            {/* Error message */}
+            {errorMessage && (
+              <div className="flex items-start gap-2.5 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-600">
+                <WifiOff size={15} className="mt-0.5 shrink-0" />
+                <p className="text-xs font-medium leading-relaxed">{errorMessage}</p>
+              </div>
+            )}
           </div>
 
           {/* Footer buttons */}

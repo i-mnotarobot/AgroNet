@@ -6,6 +6,8 @@ export type MqttConnectionStatus = "disconnected" | "connecting" | "connected" |
 export interface MqttSettings {
   brokerUrl: string;
   topic: string;
+  username?: string;
+  password?: string;
 }
 
 const STORAGE_KEY = "iot_mqtt_settings";
@@ -25,6 +27,7 @@ function saveSettings(settings: MqttSettings) {
 export function useMqtt() {
   const [settings, setSettings] = useState<MqttSettings>(loadSettings);
   const [status, setStatus] = useState<MqttConnectionStatus>("disconnected");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [sensorValues, setSensorValues] = useState<Record<string, number>>({});
   const clientRef = useRef<MqttClient | null>(null);
 
@@ -34,6 +37,7 @@ export function useMqtt() {
       clientRef.current = null;
     }
     setStatus("disconnected");
+    setErrorMessage(null);
   }, []);
 
   const connect = useCallback((newSettings: MqttSettings) => {
@@ -50,16 +54,22 @@ export function useMqtt() {
     if (!newSettings.brokerUrl.trim()) return;
 
     setStatus("connecting");
+    setErrorMessage(null);
 
     try {
       const client = mqtt.connect(newSettings.brokerUrl, {
-        reconnectPeriod: 5000,
+        reconnectPeriod: 0, // Disable auto-reconnect so errors surface immediately
         connectTimeout: 10000,
         keepalive: 60,
+        ...(newSettings.username ? { username: newSettings.username } : {}),
+        ...(newSettings.password ? { password: newSettings.password } : {}),
       });
 
       client.on("connect", () => {
         setStatus("connected");
+        setErrorMessage(null);
+        // Re-enable reconnect after initial success
+        client.options.reconnectPeriod = 5000;
         // Subscribe to wildcard under the topic
         const baseTopic = newSettings.topic.replace(/\/+$/, "");
         client.subscribe(`${baseTopic}/#`, (err) => {
@@ -70,10 +80,18 @@ export function useMqtt() {
       client.on("error", (err) => {
         console.error("MQTT error:", err);
         setStatus("error");
+        const msg = (err as Error).message || String(err);
+        if (msg.toLowerCase().includes("not authorized") || msg.includes("4") || msg.includes("5")) {
+          setErrorMessage("Authentication failed. Check your username and password.");
+        } else {
+          setErrorMessage(`Connection error: ${msg}`);
+        }
+        client.end(true);
+        clientRef.current = null;
       });
 
       client.on("offline", () => {
-        setStatus("disconnected");
+        if (status !== "error") setStatus("disconnected");
       });
 
       client.on("reconnect", () => {
@@ -114,6 +132,7 @@ export function useMqtt() {
   return {
     settings,
     status,
+    errorMessage,
     sensorValues,
     connect,
     disconnect,

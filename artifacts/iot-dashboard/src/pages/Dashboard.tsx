@@ -38,7 +38,7 @@ export function Dashboard() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
-  const { settings, status, sensorValues, connect, disconnect } = useMqtt();
+  const { settings, status, errorMessage, sensorValues, connect, disconnect } = useMqtt();
 
   return (
     <div className="min-h-screen pb-20">
@@ -144,6 +144,7 @@ export function Dashboard() {
         onClose={() => setIsSettingsOpen(false)}
         settings={settings}
         status={status}
+        errorMessage={errorMessage}
         onConnect={connect}
         onDisconnect={disconnect}
       />
