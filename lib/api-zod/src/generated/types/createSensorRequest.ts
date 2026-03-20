@@ -8,5 +8,6 @@
 
 export interface CreateSensorRequest {
   name: string;
+  displayName?: string;
   channel: string;
 }

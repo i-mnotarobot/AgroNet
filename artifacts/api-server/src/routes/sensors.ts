@@ -17,7 +17,8 @@ router.get("/sensors", async (_req, res) => {
 
 router.post("/sensors", async (req, res) => {
   const body = CreateSensorBody.parse(req.body);
-  const [sensor] = await db.insert(sensorsTable).values(body).returning();
+  const values = { ...body, displayName: body.displayName ?? body.name };
+  const [sensor] = await db.insert(sensorsTable).values(values).returning();
   res.status(201).json(sensor);
 });
 

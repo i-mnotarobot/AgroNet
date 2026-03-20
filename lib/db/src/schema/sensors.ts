@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 export const sensorsTable = pgTable("sensors", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
+  displayName: text("display_name").notNull(),
   channel: text("channel").notNull(),
   value: real("value"),
   unit: text("unit").default(""),

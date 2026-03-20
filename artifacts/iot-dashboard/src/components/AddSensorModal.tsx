@@ -8,7 +8,8 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const schema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
+  name: z.string().min(1, "Sensor ID is required"),
+  displayName: z.string().min(1, "Display name is required"),
   channel: z.string().min(1, "Channel is required"),
 });
 
@@ -19,9 +20,17 @@ interface AddSensorModalProps {
   onClose: () => void;
 }
 
+const inputClass = cn(
+  "w-full px-5 py-4 rounded-2xl bg-white border border-border",
+  "text-foreground placeholder:text-muted-foreground",
+  "focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary",
+  "transition-all duration-200"
+);
+const inputErrorClass = "border-danger focus:ring-danger/15 focus:border-danger";
+
 export function AddSensorModal({ isOpen, onClose }: AddSensorModalProps) {
   const { mutateAsync: addSensor, isPending } = useAddSensor();
-  
+
   const {
     register,
     handleSubmit,
@@ -29,10 +38,7 @@ export function AddSensorModal({ isOpen, onClose }: AddSensorModalProps) {
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      name: "",
-      channel: "",
-    },
+    defaultValues: { name: "", displayName: "", channel: "" },
   });
 
   const onSubmit = async (data: FormValues) => {
@@ -45,10 +51,9 @@ export function AddSensorModal({ isOpen, onClose }: AddSensorModalProps) {
     }
   };
 
-  // Reset form when modal closes
   React.useEffect(() => {
     if (!isOpen) {
-      setTimeout(() => reset(), 200); // Wait for exit animation
+      setTimeout(() => reset(), 200);
     }
   }, [isOpen, reset]);
 
@@ -59,21 +64,17 @@ export function AddSensorModal({ isOpen, onClose }: AddSensorModalProps) {
       title="Add New Sensor"
       description="Configure a new sensor to start monitoring its data."
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {/* Sensor ID */}
         <div className="space-y-2">
           <label className="text-sm font-semibold text-foreground/80 pl-1">
-            Sensor Name
+            Sensor ID
+            <span className="ml-1.5 text-xs font-normal text-muted-foreground">(used in MQTT topics)</span>
           </label>
           <input
             {...register("name")}
-            placeholder="e.g. Living Room Temp"
-            className={cn(
-              "w-full px-5 py-4 rounded-2xl bg-white border border-border",
-              "text-foreground placeholder:text-muted-foreground",
-              "focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary",
-              "transition-all duration-200",
-              errors.name && "border-danger focus:ring-danger/15 focus:border-danger"
-            )}
+            placeholder="e.g. sensor_1, temp_ch01"
+            className={cn(inputClass, errors.name && inputErrorClass)}
             autoComplete="off"
             autoFocus
           />
@@ -82,20 +83,32 @@ export function AddSensorModal({ isOpen, onClose }: AddSensorModalProps) {
           )}
         </div>
 
+        {/* Display Name */}
         <div className="space-y-2">
           <label className="text-sm font-semibold text-foreground/80 pl-1">
-            Sensor Channel
+            Display Name
+            <span className="ml-1.5 text-xs font-normal text-muted-foreground">(shown in UI)</span>
+          </label>
+          <input
+            {...register("displayName")}
+            placeholder="e.g. Greenhouse Temperature"
+            className={cn(inputClass, errors.displayName && inputErrorClass)}
+            autoComplete="off"
+          />
+          {errors.displayName && (
+            <p className="text-danger text-sm pl-1">{errors.displayName.message}</p>
+          )}
+        </div>
+
+        {/* Channel */}
+        <div className="space-y-2">
+          <label className="text-sm font-semibold text-foreground/80 pl-1">
+            Channel
           </label>
           <input
             {...register("channel")}
-            placeholder="e.g. ch_temp_01"
-            className={cn(
-              "w-full px-5 py-4 rounded-2xl bg-white border border-border",
-              "text-foreground placeholder:text-muted-foreground",
-              "focus:outline-none focus:ring-4 focus:ring-primary/15 focus:border-primary",
-              "transition-all duration-200",
-              errors.channel && "border-danger focus:ring-danger/15 focus:border-danger"
-            )}
+            placeholder="e.g. CH01"
+            className={cn(inputClass, errors.channel && inputErrorClass)}
             autoComplete="off"
           />
           {errors.channel && (
@@ -103,7 +116,7 @@ export function AddSensorModal({ isOpen, onClose }: AddSensorModalProps) {
           )}
         </div>
 
-        <div className="pt-4 flex gap-3">
+        <div className="pt-3 flex gap-3">
           <button
             type="button"
             onClick={onClose}

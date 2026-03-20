@@ -21,6 +21,7 @@ export const HealthCheckResponse = zod.object({
 export const ListSensorsResponseItem = zod.object({
   id: zod.number(),
   name: zod.string(),
+  displayName: zod.string(),
   channel: zod.string(),
   value: zod.number().nullish(),
   unit: zod.string().nullish(),
@@ -34,6 +35,7 @@ export const ListSensorsResponse = zod.array(ListSensorsResponseItem);
  */
 export const CreateSensorBody = zod.object({
   name: zod.string(),
+  displayName: zod.string().optional(),
   channel: zod.string(),
 });
 
@@ -45,7 +47,7 @@ export const UpdateSensorParams = zod.object({
 });
 
 export const UpdateSensorBody = zod.object({
-  name: zod.string().optional(),
+  displayName: zod.string().optional(),
   unit: zod.string().optional(),
   divider: zod.number().optional(),
 });
@@ -53,6 +55,7 @@ export const UpdateSensorBody = zod.object({
 export const UpdateSensorResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
+  displayName: zod.string(),
   channel: zod.string(),
   value: zod.number().nullish(),
   unit: zod.string().nullish(),

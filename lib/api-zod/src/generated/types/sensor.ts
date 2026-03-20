@@ -9,6 +9,7 @@
 export interface Sensor {
   id: number;
   name: string;
+  displayName: string;
   channel: string;
   value?: number | null;
   unit?: string | null;

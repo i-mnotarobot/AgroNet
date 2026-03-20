@@ -12,6 +12,7 @@ export interface HealthStatus {
 export interface Sensor {
   id: number;
   name: string;
+  displayName: string;
   channel: string;
   value?: number | null;
   unit?: string | null;
@@ -21,11 +22,12 @@ export interface Sensor {
 
 export interface CreateSensorRequest {
   name: string;
+  displayName?: string;
   channel: string;
 }
 
 export interface UpdateSensorRequest {
-  name?: string;
+  displayName?: string;
   unit?: string;
   divider?: number;
 }

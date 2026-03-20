@@ -22,7 +22,7 @@ export function useAddSensor() {
 
   return {
     ...mutation,
-    mutateAsync: async (data: { name: string; channel: string }) => {
+    mutateAsync: async (data: { name: string; displayName?: string; channel: string }) => {
       const result = await mutation.mutateAsync({ data });
       queryClient.invalidateQueries({ queryKey: getListSensorsQueryKey() });
       return result;
@@ -36,8 +36,8 @@ export function useEditSensor() {
 
   return {
     ...mutation,
-    mutateAsync: async (id: number, name: string) => {
-      const result = await mutation.mutateAsync({ id, data: { name } });
+    mutateAsync: async (id: number, displayName: string) => {
+      const result = await mutation.mutateAsync({ id, data: { displayName } });
       queryClient.invalidateQueries({ queryKey: getListSensorsQueryKey() });
       return result;
     }
@@ -50,7 +50,7 @@ export function useUpdateSensorSettings() {
 
   return {
     ...mutation,
-    mutateAsync: async (id: number, data: { name?: string; unit?: string; divider?: number }) => {
+    mutateAsync: async (id: number, data: { displayName?: string; unit?: string; divider?: number }) => {
       const result = await mutation.mutateAsync({ id, data });
       queryClient.invalidateQueries({ queryKey: getListSensorsQueryKey() });
       return result;

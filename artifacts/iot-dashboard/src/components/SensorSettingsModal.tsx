@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, SlidersHorizontal } from "lucide-react";
+import { X, SlidersHorizontal, Lock } from "lucide-react";
 import { type Sensor } from "@workspace/api-client-react";
 import { useUpdateSensorSettings } from "@/hooks/use-sensor-queries";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ interface SensorSettingsModalProps {
 }
 
 interface FormValues {
-  name: string;
+  displayName: string;
   unit: string;
   divider: number;
 }
@@ -35,7 +35,7 @@ export function SensorSettingsModal({ sensor, onClose }: SensorSettingsModalProp
   useEffect(() => {
     if (sensor) {
       reset({
-        name: sensor.name,
+        displayName: sensor.displayName,
         unit: sensor.unit ?? "",
         divider: sensor.divider ?? 1,
       });
@@ -46,7 +46,7 @@ export function SensorSettingsModal({ sensor, onClose }: SensorSettingsModalProp
     if (!sensor) return;
     try {
       await updateSettings(sensor.id, {
-        name: values.name.trim(),
+        displayName: values.displayName.trim(),
         unit: values.unit,
         divider: Number(values.divider),
       });
@@ -90,7 +90,7 @@ export function SensorSettingsModal({ sensor, onClose }: SensorSettingsModalProp
                   <h2 className="font-display font-bold text-foreground text-lg leading-tight">
                     Sensor Settings
                   </h2>
-                  <p className="text-xs text-muted-foreground font-medium">CH: {sensor.channel}</p>
+                  <p className="text-xs text-muted-foreground font-medium font-mono">{sensor.name}</p>
                 </div>
               </div>
               <button
@@ -103,23 +103,38 @@ export function SensorSettingsModal({ sensor, onClose }: SensorSettingsModalProp
 
             {/* Form */}
             <form onSubmit={handleSubmit(onSubmit)} className="px-7 py-6 space-y-5">
-              {/* Name */}
+              {/* Sensor ID — read-only */}
               <div className="space-y-1.5">
-                <label className={labelClass}>Sensor Name</label>
+                <label className={cn(labelClass, "flex items-center gap-1.5")}>
+                  Sensor ID
+                  <Lock size={11} className="text-muted-foreground/50" />
+                </label>
+                <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-muted-foreground font-mono">
+                  {sensor.name}
+                </div>
+                <p className="text-[11px] text-muted-foreground/50">Used in MQTT topics. Cannot be changed.</p>
+              </div>
+
+              {/* Display Name */}
+              <div className="space-y-1.5">
+                <label className={labelClass}>Display Name</label>
                 <input
                   type="text"
                   autoComplete="off"
-                  {...register("name", { required: "Name is required" })}
-                  className={cn(inputClass, errors.name && inputErrorClass)}
+                  {...register("displayName", { required: "Display name is required" })}
+                  className={cn(inputClass, errors.displayName && inputErrorClass)}
                 />
-                {errors.name && (
-                  <p className="text-xs text-danger">{errors.name.message}</p>
+                {errors.displayName && (
+                  <p className="text-xs text-danger">{errors.displayName.message}</p>
                 )}
               </div>
 
               {/* Channel (read-only) */}
               <div className="space-y-1.5">
-                <label className={labelClass}>Channel</label>
+                <label className={cn(labelClass, "flex items-center gap-1.5")}>
+                  Channel
+                  <Lock size={11} className="text-muted-foreground/50" />
+                </label>
                 <div className="px-3.5 py-2.5 rounded-xl border border-border bg-muted/50 text-sm text-muted-foreground font-mono">
                   {sensor.channel}
                 </div>

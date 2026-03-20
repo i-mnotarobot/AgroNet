@@ -7,7 +7,7 @@
  */
 
 export interface UpdateSensorRequest {
-  name?: string;
+  displayName?: string;
   unit?: string;
   divider?: number;
 }

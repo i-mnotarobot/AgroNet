@@ -110,6 +110,8 @@ components:
           type: integer
         name:
           type: string
+        displayName:
+          type: string
         channel:
           type: string
         value:
@@ -126,6 +128,7 @@ components:
       required:
         - id
         - name
+        - displayName
         - channel
         - divider
         - createdAt
@@ -133,6 +136,8 @@ components:
       type: object
       properties:
         name:
+          type: string
+        displayName:
           type: string
         channel:
           type: string
@@ -142,7 +147,7 @@ components:
     UpdateSensorRequest:
       type: object
       properties:
-        name:
+        displayName:
           type: string
         unit:
           type: string

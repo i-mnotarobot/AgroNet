@@ -14,13 +14,19 @@ interface SensorTileProps {
 
 export function SensorTile({ sensor, liveValue, mqttConnected, onSettings }: SensorTileProps) {
   const [isEditing, setIsEditing] = useState(false);
-  const [editName, setEditName] = useState(sensor.name);
+  const [editName, setEditName] = useState(sensor.displayName);
   const [didFlash, setDidFlash] = useState(false);
   const prevLiveRef = useRef<number | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const { mutateAsync: updateSensor, isPending: isUpdating } = useEditSensor();
   const { mutateAsync: removeSensor, isPending: isDeleting } = useRemoveSensor();
+
+  // Sync editName when displayName changes from outside (e.g. after save)
+  useEffect(() => {
+    if (!isEditing) setEditName(sensor.displayName);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sensor.displayName]);
 
   // Flash animation when live value changes
   useEffect(() => {
@@ -51,17 +57,17 @@ export function SensorTile({ sensor, liveValue, mqttConnected, onSettings }: Sen
   }, [isEditing]);
 
   const handleSave = async () => {
-    if (!editName.trim() || editName === sensor.name) {
+    if (!editName.trim() || editName === sensor.displayName) {
       setIsEditing(false);
-      setEditName(sensor.name);
+      setEditName(sensor.displayName);
       return;
     }
     try {
       await updateSensor(sensor.id, editName.trim());
       setIsEditing(false);
     } catch (e) {
-      console.error("Failed to update name", e);
-      setEditName(sensor.name);
+      console.error("Failed to update display name", e);
+      setEditName(sensor.displayName);
       setIsEditing(false);
     }
   };
@@ -182,7 +188,7 @@ export function SensorTile({ sensor, liveValue, mqttConnected, onSettings }: Sen
             <button onClick={handleSave} disabled={isUpdating} className="text-green-500 hover:text-green-600 p-1">
               <Check size={18} />
             </button>
-            <button onClick={() => { setIsEditing(false); setEditName(sensor.name); }} disabled={isUpdating} className="text-muted-foreground hover:text-foreground p-1">
+            <button onClick={() => { setIsEditing(false); setEditName(sensor.displayName); }} disabled={isUpdating} className="text-muted-foreground hover:text-foreground p-1">
               <X size={18} />
             </button>
           </div>
@@ -190,9 +196,9 @@ export function SensorTile({ sensor, liveValue, mqttConnected, onSettings }: Sen
           <h3
             className="text-lg font-medium text-muted-foreground truncate cursor-text hover:text-foreground transition-colors"
             onClick={() => setIsEditing(true)}
-            title="Click to edit"
+            title="Click to edit display name"
           >
-            {sensor.name}
+            {sensor.displayName}
           </h3>
         )}
         <p className="text-xs text-muted-foreground/60 mt-1 uppercase tracking-wider font-semibold">
