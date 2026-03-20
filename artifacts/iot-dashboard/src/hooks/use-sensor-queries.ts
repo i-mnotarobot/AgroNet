@@ -44,6 +44,20 @@ export function useEditSensor() {
   };
 }
 
+export function useUpdateSensorSettings() {
+  const queryClient = useQueryClient();
+  const mutation = useUpdateSensor();
+
+  return {
+    ...mutation,
+    mutateAsync: async (id: number, data: { name?: string; unit?: string; divider?: number }) => {
+      const result = await mutation.mutateAsync({ id, data });
+      queryClient.invalidateQueries({ queryKey: getListSensorsQueryKey() });
+      return result;
+    }
+  };
+}
+
 export function useRemoveSensor() {
   const queryClient = useQueryClient();
   const mutation = useDeleteSensor();

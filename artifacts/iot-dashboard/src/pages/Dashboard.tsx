@@ -5,9 +5,11 @@ import { useMqtt } from "@/hooks/use-mqtt";
 import { SensorTile } from "@/components/SensorTile";
 import { AddSensorTile } from "@/components/AddSensorTile";
 import { AddSensorModal } from "@/components/AddSensorModal";
+import { SensorSettingsModal } from "@/components/SensorSettingsModal";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { Activity, RefreshCcw, Settings2, Wifi, WifiOff, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { type Sensor } from "@workspace/api-client-react";
 
 function ConnectionBadge({ status }: { status: string }) {
   if (status === "disconnected") return null;
@@ -37,6 +39,7 @@ export function Dashboard() {
   const { data: sensors, isLoading, isError, refetch } = useSensors();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [editingSensor, setEditingSensor] = useState<Sensor | null>(null);
 
   const { settings, status, errorMessage, sensorValues, connect, disconnect } = useMqtt();
 
@@ -118,6 +121,7 @@ export function Dashboard() {
                   sensor={sensor}
                   liveValue={sensorValues[sensor.name]}
                   mqttConnected={status === "connected"}
+                  onSettings={setEditingSensor}
                 />
               ))}
 
@@ -137,6 +141,11 @@ export function Dashboard() {
       <AddSensorModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+      />
+
+      <SensorSettingsModal
+        sensor={editingSensor}
+        onClose={() => setEditingSensor(null)}
       />
 
       <SettingsPanel

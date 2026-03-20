@@ -15,6 +15,7 @@ export interface Sensor {
   channel: string;
   value?: number | null;
   unit?: string | null;
+  divider: number;
   createdAt: string;
 }
 
@@ -25,4 +26,6 @@ export interface CreateSensorRequest {
 
 export interface UpdateSensorRequest {
   name?: string;
+  unit?: string;
+  divider?: number;
 }

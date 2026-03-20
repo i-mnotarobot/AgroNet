@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Activity, Trash2, Edit2, Check, X, Radio } from "lucide-react";
+import { Activity, Trash2, Edit2, Check, X, Radio, SlidersHorizontal } from "lucide-react";
 import { type Sensor } from "@workspace/api-client-react";
 import { useEditSensor, useRemoveSensor } from "@/hooks/use-sensor-queries";
 import { cn } from "@/lib/utils";
@@ -9,9 +9,10 @@ interface SensorTileProps {
   sensor: Sensor;
   liveValue?: number;
   mqttConnected?: boolean;
+  onSettings?: (sensor: Sensor) => void;
 }
 
-export function SensorTile({ sensor, liveValue, mqttConnected }: SensorTileProps) {
+export function SensorTile({ sensor, liveValue, mqttConnected, onSettings }: SensorTileProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(sensor.name);
   const [didFlash, setDidFlash] = useState(false);
@@ -31,12 +32,16 @@ export function SensorTile({ sensor, liveValue, mqttConnected }: SensorTileProps
     }
   }, [liveValue]);
 
-  // The value to display: prefer MQTT live value, fall back to DB value
+  // Apply divider to scale the raw value
+  const divider = sensor.divider && sensor.divider !== 0 ? sensor.divider : 1;
+  const scaledLiveValue = liveValue !== undefined ? liveValue / divider : undefined;
+  const scaledDbValue = sensor.value !== null && sensor.value !== undefined ? sensor.value / divider : undefined;
+
   const displayValue =
-    liveValue !== undefined
-      ? Number(liveValue).toLocaleString(undefined, { maximumFractionDigits: 1 })
-      : sensor.value !== null && sensor.value !== undefined
-      ? Number(sensor.value).toLocaleString(undefined, { maximumFractionDigits: 1 })
+    scaledLiveValue !== undefined
+      ? Number(scaledLiveValue).toLocaleString(undefined, { maximumFractionDigits: 1 })
+      : scaledDbValue !== undefined
+      ? Number(scaledDbValue).toLocaleString(undefined, { maximumFractionDigits: 1 })
       : "--";
 
   useEffect(() => {
@@ -111,13 +116,22 @@ export function SensorTile({ sensor, liveValue, mqttConnected }: SensorTileProps
       {/* Top right actions (visible on hover) */}
       <div className="absolute top-6 right-6 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
         {!isEditing && (
-          <button
-            onClick={() => setIsEditing(true)}
-            className="p-2 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-            title="Edit name"
-          >
-            <Edit2 size={16} />
-          </button>
+          <>
+            <button
+              onClick={() => onSettings?.(sensor)}
+              className="p-2 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+              title="Sensor settings"
+            >
+              <SlidersHorizontal size={16} />
+            </button>
+            <button
+              onClick={() => setIsEditing(true)}
+              className="p-2 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+              title="Edit name"
+            >
+              <Edit2 size={16} />
+            </button>
+          </>
         )}
         <button
           onClick={handleDelete}

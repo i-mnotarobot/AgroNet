@@ -118,6 +118,8 @@ components:
         unit:
           type: string
           nullable: true
+        divider:
+          type: number
         createdAt:
           type: string
           format: date-time
@@ -125,6 +127,7 @@ components:
         - id
         - name
         - channel
+        - divider
         - createdAt
     CreateSensorRequest:
       type: object
@@ -141,3 +144,7 @@ components:
       properties:
         name:
           type: string
+        unit:
+          type: string
+        divider:
+          type: number
