@@ -40,6 +40,7 @@ class MqttManager {
 
     const brokerUrl = `mqtt://${config.host.trim()}:${config.port.trim()}`;
     this.setStatus("connecting");
+    console.log(`[MQTT] Connecting to ${brokerUrl}, topic base: ${config.topic}`);
 
     try {
       const client = mqtt.connect(brokerUrl, {
@@ -54,14 +55,19 @@ class MqttManager {
         this.setStatus("connected");
         client.options.reconnectPeriod = 5000;
         const baseTopic = config.topic.replace(/\/+$/, "");
-        client.subscribe(`${baseTopic}/#`, (err) => {
-          if (err) console.error("MQTT subscribe error:", err);
+        const sub = `${baseTopic}/#`;
+        client.subscribe(sub, (err) => {
+          if (err) {
+            console.error("[MQTT] Subscribe error:", err);
+          } else {
+            console.log(`[MQTT] Subscribed to ${sub}`);
+          }
         });
       });
 
       client.on("error", (err) => {
         const msg = (err as Error).message || String(err);
-        console.error("MQTT error:", msg);
+        console.error("[MQTT] Error:", msg);
         this.setStatus("error", this.classifyError(msg, err as Error));
         client.end(true);
         this.client = null;
@@ -76,13 +82,15 @@ class MqttManager {
       });
 
       client.on("message", (topic, payload) => {
-        void this.handleMessage(topic, payload.toString());
+        const raw = payload.toString();
+        console.log(`[MQTT] Message received — topic: ${topic}, payload: ${raw}`);
+        void this.handleMessage(topic, raw);
       });
 
       this.client = client;
     } catch (err) {
       const msg = (err as Error).message || String(err);
-      console.error("MQTT connect exception:", msg);
+      console.error("[MQTT] Connect exception:", msg);
       this.setStatus("error", `Failed to connect: ${msg}`);
     }
   }
@@ -92,11 +100,23 @@ class MqttManager {
     const relative = topic.slice(baseTopic.length).replace(/^\//, "");
     const parts = relative.split("/");
 
-    if (parts.length !== 2 || parts[1] !== "value") return;
+    if (parts.length !== 2 || parts[1] !== "value") {
+      console.log(`[MQTT] Skipping topic (unexpected structure): ${topic}`);
+      return;
+    }
 
     const channel = parts[0];
     const rawValue = parseFloat(raw);
-    if (isNaN(rawValue)) return;
+    if (isNaN(rawValue)) {
+      console.warn(`[MQTT] Non-numeric payload for channel ${channel}: "${raw}"`);
+      return;
+    }
+
+    console.log(`[MQTT] Processing channel=${channel} raw=${rawValue}`);
+
+    // --- Step 1: Look up sensor by channel ---
+    let processedValue = rawValue;
+    let sensorId: number | null = null;
 
     try {
       const [sensor] = await db
@@ -105,25 +125,33 @@ class MqttManager {
         .where(eq(sensorsTable.channel, channel))
         .limit(1);
 
-      if (!sensor) {
-        // No matching sensor registered — broadcast raw value anyway
-        this.broadcast({ type: "sensor_value", payload: { channel, value: rawValue } });
-        return;
+      if (sensor) {
+        const divider = sensor.divider && sensor.divider !== 0 ? sensor.divider : 1;
+        processedValue = rawValue / divider;
+        sensorId = sensor.id;
+        console.log(`[MQTT] Sensor found: id=${sensor.id} name="${sensor.name}" divider=${divider} → processed=${processedValue}`);
+      } else {
+        console.warn(`[MQTT] No sensor registered for channel "${channel}", broadcasting raw value`);
       }
-
-      const divider = sensor.divider && sensor.divider !== 0 ? sensor.divider : 1;
-      const processedValue = rawValue / divider;
-
-      // Persist latest processed value to the database
-      await db
-        .update(sensorsTable)
-        .set({ value: processedValue })
-        .where(eq(sensorsTable.id, sensor.id));
-
-      // Push to all connected frontend clients
-      this.broadcast({ type: "sensor_value", payload: { channel, value: processedValue } });
     } catch (err) {
-      console.error("MQTT message processing error:", err);
+      console.error("[MQTT] DB lookup error:", err);
+    }
+
+    // --- Step 2: Always broadcast to frontend (do not let DB errors block this) ---
+    console.log(`[MQTT] Broadcasting sensor_value channel=${channel} value=${processedValue}`);
+    this.broadcast({ type: "sensor_value", payload: { channel, value: processedValue } });
+
+    // --- Step 3: Persist to DB in background (does not block the broadcast) ---
+    if (sensorId !== null) {
+      db.update(sensorsTable)
+        .set({ value: processedValue })
+        .where(eq(sensorsTable.id, sensorId))
+        .then(() => {
+          console.log(`[MQTT] DB updated — sensor id=${sensorId} value=${processedValue}`);
+        })
+        .catch((err: unknown) => {
+          console.error("[MQTT] DB update error:", err);
+        });
     }
   }
 
@@ -133,6 +161,7 @@ class MqttManager {
       this.client = null;
     }
     this.setStatus("disconnected");
+    console.log("[MQTT] Disconnected");
   }
 
   private setStatus(status: MqttStatus, errorMessage: string | null = null) {
@@ -143,10 +172,18 @@ class MqttManager {
 
   private classifyError(msg: string, _err: Error): string {
     const lower = msg.toLowerCase();
-    if (lower.includes("not authorized") || lower.includes("bad user") || lower.includes("connection refused: not authorized")) {
+    if (
+      lower.includes("not authorized") ||
+      lower.includes("bad user") ||
+      lower.includes("connection refused: not authorized")
+    ) {
       return "Authentication failed. Check your username and password.";
     }
-    if (lower.includes("econnrefused") || lower.includes("etimedout") || lower.includes("getaddrinfo")) {
+    if (
+      lower.includes("econnrefused") ||
+      lower.includes("etimedout") ||
+      lower.includes("getaddrinfo")
+    ) {
       return "Could not reach broker. Check the host and port.";
     }
     return `Connection error: ${msg}`;

@@ -55,30 +55,40 @@ export function useMqtt() {
   const openWs = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN || wsRef.current?.readyState === WebSocket.CONNECTING) return;
 
-    const ws = new WebSocket(buildWsUrl());
+    const url = buildWsUrl();
+    console.log("[WS] Connecting to", url);
+    const ws = new WebSocket(url);
+
+    ws.onopen = () => {
+      console.log("[WS] Connected");
+    };
 
     ws.onmessage = (evt) => {
       try {
         const msg = JSON.parse(evt.data as string) as { type: string; payload: Record<string, unknown> };
+        console.log("[WS] Message received:", msg.type, msg.payload);
         if (msg.type === "status") {
           setStatus(msg.payload.status as MqttConnectionStatus);
           setErrorMessage((msg.payload.errorMessage as string | null) ?? null);
         } else if (msg.type === "sensor_value") {
           const { channel, value } = msg.payload as { channel: string; value: number };
+          console.log(`[WS] sensor_value channel=${channel} value=${value}`);
           setSensorValues((prev) => ({ ...prev, [channel]: value }));
         }
       } catch (e) {
-        console.warn("WS parse error", e);
+        console.warn("[WS] Parse error", e);
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (evt) => {
+      console.log("[WS] Closed", evt.code, evt.reason);
       wsRef.current = null;
       // Auto-reconnect WebSocket every 3 seconds
       reconnectTimerRef.current = setTimeout(openWs, 3000);
     };
 
-    ws.onerror = () => {
+    ws.onerror = (evt) => {
+      console.error("[WS] Error", evt);
       ws.close();
     };
 
