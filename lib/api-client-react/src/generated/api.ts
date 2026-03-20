@@ -268,7 +268,7 @@ export const useCreateSensor = <
 };
 
 /**
- * @summary Update sensor
+ * @summary Update sensor name
  */
 export const getUpdateSensorUrl = (id: number) => {
   return `/api/sensors/${id}`;
@@ -332,7 +332,7 @@ export type UpdateSensorMutationBody = BodyType<UpdateSensorRequest>;
 export type UpdateSensorMutationError = ErrorType<unknown>;
 
 /**
- * @summary Update sensor
+ * @summary Update sensor name
  */
 export const useUpdateSensor = <
   TError = ErrorType<unknown>,

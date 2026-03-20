@@ -8,7 +8,6 @@ export const sensorsTable = pgTable("sensors", {
   channel: text("channel").notNull(),
   value: real("value"),
   unit: text("unit"),
-  divider: real("divider").default(1).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

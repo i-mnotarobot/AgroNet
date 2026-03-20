@@ -8,6 +8,4 @@
 
 export interface UpdateSensorRequest {
   name?: string;
-  unit?: string;
-  divider?: number;
 }

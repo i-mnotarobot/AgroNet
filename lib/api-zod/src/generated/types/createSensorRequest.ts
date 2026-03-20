@@ -9,6 +9,4 @@
 export interface CreateSensorRequest {
   name: string;
   channel: string;
-  unit?: string;
-  divider?: number;
 }

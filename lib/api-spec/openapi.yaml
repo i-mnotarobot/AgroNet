@@ -60,7 +60,7 @@ paths:
     patch:
       operationId: updateSensor
       tags: [sensors]
-      summary: Update sensor
+      summary: Update sensor name
       parameters:
         - in: path
           name: id
@@ -118,8 +118,6 @@ components:
         unit:
           type: string
           nullable: true
-        divider:
-          type: number
         createdAt:
           type: string
           format: date-time
@@ -127,7 +125,6 @@ components:
         - id
         - name
         - channel
-        - divider
         - createdAt
     CreateSensorRequest:
       type: object
@@ -136,10 +133,6 @@ components:
           type: string
         channel:
           type: string
-        unit:
-          type: string
-        divider:
-          type: number
       required:
         - name
         - channel
@@ -148,7 +141,3 @@ components:
       properties:
         name:
           type: string
-        unit:
-          type: string
-        divider:
-          type: number
