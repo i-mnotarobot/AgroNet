@@ -1,4 +1,7 @@
 import mqtt, { type MqttClient } from "mqtt";
+import { db } from "@workspace/db";
+import { sensorsTable } from "@workspace/db/schema";
+import { eq } from "drizzle-orm";
 
 export type MqttStatus = "disconnected" | "connecting" | "connected" | "error";
 
@@ -73,16 +76,7 @@ class MqttManager {
       });
 
       client.on("message", (topic, payload) => {
-        const baseTopic = (this.config?.topic ?? "").replace(/\/+$/, "");
-        const relative = topic.slice(baseTopic.length).replace(/^\//, "");
-        const parts = relative.split("/");
-        if (parts.length === 2 && parts[1] === "value") {
-          const name = parts[0];
-          const value = parseFloat(payload.toString());
-          if (!isNaN(value)) {
-            this.broadcast({ type: "sensor_value", payload: { name, value } });
-          }
-        }
+        void this.handleMessage(topic, payload.toString());
       });
 
       this.client = client;
@@ -90,6 +84,46 @@ class MqttManager {
       const msg = (err as Error).message || String(err);
       console.error("MQTT connect exception:", msg);
       this.setStatus("error", `Failed to connect: ${msg}`);
+    }
+  }
+
+  private async handleMessage(topic: string, raw: string) {
+    const baseTopic = (this.config?.topic ?? "").replace(/\/+$/, "");
+    const relative = topic.slice(baseTopic.length).replace(/^\//, "");
+    const parts = relative.split("/");
+
+    if (parts.length !== 2 || parts[1] !== "value") return;
+
+    const channel = parts[0];
+    const rawValue = parseFloat(raw);
+    if (isNaN(rawValue)) return;
+
+    try {
+      const [sensor] = await db
+        .select()
+        .from(sensorsTable)
+        .where(eq(sensorsTable.channel, channel))
+        .limit(1);
+
+      if (!sensor) {
+        // No matching sensor registered — broadcast raw value anyway
+        this.broadcast({ type: "sensor_value", payload: { channel, value: rawValue } });
+        return;
+      }
+
+      const divider = sensor.divider && sensor.divider !== 0 ? sensor.divider : 1;
+      const processedValue = rawValue / divider;
+
+      // Persist latest processed value to the database
+      await db
+        .update(sensorsTable)
+        .set({ value: processedValue })
+        .where(eq(sensorsTable.id, sensor.id));
+
+      // Push to all connected frontend clients
+      this.broadcast({ type: "sensor_value", payload: { channel, value: processedValue } });
+    } catch (err) {
+      console.error("MQTT message processing error:", err);
     }
   }
 

@@ -116,7 +116,7 @@ export function Dashboard() {
                 <SensorTile
                   key={sensor.id}
                   sensor={sensor}
-                  liveValue={sensorValues[sensor.name]}
+                  liveValue={sensorValues[sensor.channel]}
                   mqttConnected={status === "connected"}
                 />
               ))}

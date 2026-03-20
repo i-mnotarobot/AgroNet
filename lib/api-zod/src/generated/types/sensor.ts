@@ -12,5 +12,6 @@ export interface Sensor {
   channel: string;
   value?: number | null;
   unit?: string | null;
+  divider: number;
   createdAt: Date;
 }

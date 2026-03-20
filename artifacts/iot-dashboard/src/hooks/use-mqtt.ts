@@ -64,8 +64,8 @@ export function useMqtt() {
           setStatus(msg.payload.status as MqttConnectionStatus);
           setErrorMessage((msg.payload.errorMessage as string | null) ?? null);
         } else if (msg.type === "sensor_value") {
-          const { name, value } = msg.payload as { name: string; value: number };
-          setSensorValues((prev) => ({ ...prev, [name]: value }));
+          const { channel, value } = msg.payload as { channel: string; value: number };
+          setSensorValues((prev) => ({ ...prev, [channel]: value }));
         }
       } catch (e) {
         console.warn("WS parse error", e);

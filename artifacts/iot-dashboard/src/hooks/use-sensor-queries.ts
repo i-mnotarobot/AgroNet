@@ -1,14 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { 
-  useListSensors, 
-  useCreateSensor, 
-  useUpdateSensor, 
+import {
+  useListSensors,
+  useCreateSensor,
+  useUpdateSensor,
   useDeleteSensor,
-  getListSensorsQueryKey
+  getListSensorsQueryKey,
 } from "@workspace/api-client-react";
 
 /**
- * Wrappers around the generated API hooks to automatically handle 
+ * Wrappers around the generated API hooks to automatically handle
  * React Query cache invalidation for the dashboard.
  */
 
@@ -22,11 +22,11 @@ export function useAddSensor() {
 
   return {
     ...mutation,
-    mutateAsync: async (data: { name: string; channel: string }) => {
+    mutateAsync: async (data: { name: string; channel: string; unit?: string; divider?: number }) => {
       const result = await mutation.mutateAsync({ data });
       queryClient.invalidateQueries({ queryKey: getListSensorsQueryKey() });
       return result;
-    }
+    },
   };
 }
 
@@ -40,7 +40,7 @@ export function useEditSensor() {
       const result = await mutation.mutateAsync({ id, data: { name } });
       queryClient.invalidateQueries({ queryKey: getListSensorsQueryKey() });
       return result;
-    }
+    },
   };
 }
 
@@ -54,6 +54,6 @@ export function useRemoveSensor() {
       const result = await mutation.mutateAsync({ id });
       queryClient.invalidateQueries({ queryKey: getListSensorsQueryKey() });
       return result;
-    }
+    },
   };
 }
